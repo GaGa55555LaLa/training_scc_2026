@@ -22,7 +22,7 @@ REPO="${REPO:-$HOME/SC26-MLPerf}"           # this repository
 RUN_DIR="${RUN_DIR:-$PWD/run_seed$SEED}"
 
 mkdir -p "$RUN_DIR"
-SEED="$SEED" RUN_DIR="$RUN_DIR" POWER_CAP=600 FAN_SPEED=30 PRECOOL=100 PRECOOL_FAN=100 \
+SEED="$SEED" RUN_DIR="$RUN_DIR" POWER_CAP=580 FAN_SPEED=30 PRECOOL=100 PRECOOL_FAN=100 \
   "$REPO/nvidia/run_final.sh"
 
 # run_final.sh waits for the job, then extracts the MLPerf log of the run into
