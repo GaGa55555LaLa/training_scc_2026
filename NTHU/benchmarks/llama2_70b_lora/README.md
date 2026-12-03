@@ -3,8 +3,9 @@
 SCC26 student cluster submission: **14 × NVIDIA GH200 96GB, one GPU per node**,
 pure data parallelism (TP = PP = CP = 1), GBS = 14.
 
-System description: `../../systems/student_system.json`.
-Results: `../../results/student_system/llama2_70b_lora/result_0.txt` … `result_9.txt`.
+This directory holds the code. The system description (`../../systems/student_system.json`)
+and the ten result logs (`../../results/student_system/llama2_70b_lora/result_0.txt` …
+`result_9.txt`) are published separately in this repository.
 
 ## What was run
 
@@ -34,29 +35,49 @@ all-reduce — tens of MB at `lora_rank=16` over `qkv_proj,o_proj`. That is what
 one-GPU-per-node data parallelism the right shape here, and why `TP`/`CP` groups larger
 than 1 (which would cross InfiniBand) were not used.
 
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `config.sh` | the configuration of all ten runs, with the power settings |
+| `run_and_time.sh` | one timed run (calls `source-or-patches/run_final.sh`) |
+| `source-or-patches/` | the launcher, configs and patches applied to NVIDIA's v5.0 code (see `MANIFEST.md` there) |
+| `scripts/build_container.sh`, `containers/llama2_70b_lora_ngc25.04.def` | the Apptainer image |
+| `scripts/run_competition.sh` | the ten runs as one Slurm dependency chain, as submitted |
+| `scripts/cpu_gov.sh` | CPU governor and frequency ceiling on every node |
+| `scripts/check_compliance.sh` | MLPerf compliance checker on one log |
+| `configs/site.env.example` | site paths and Slurm partition; copy to `configs/site.env` |
+
+Requirements: Slurm, Apptainer, aarch64 GH200 nodes and a filesystem every node mounts at
+the same path. The power and cooling settings use our site's own tools: `nv_power`
+(module power cap), `fan_speed` (chassis fans) and `sh_all --root` (CPU governor, via
+`scripts/cpu_gov.sh`). Without them a single run prints a warning and continues with the
+machine as it is; `scripts/run_competition.sh` refuses to start.
+
 ## Reproducing
 
+Run everything from this directory.
+
 ```bash
-# 0. site paths (run everything from this directory)
+# 0. site paths
 cp configs/site.env.example configs/site.env   # set WORK_ROOT, PARTITION, ...
 
-# 1. dataset and starting checkpoint (SCC26 copies)
-bash <(curl -s https://raw.githubusercontent.com/mlcommons/r2-downloader/refs/heads/main/mlc-r2-downloader.sh) \
-  https://training.mlcommons-storage.org/metadata/scc-2026-scrolls-gov-report-8k.uri
-bash <(curl -s https://raw.githubusercontent.com/mlcommons/r2-downloader/refs/heads/main/mlc-r2-downloader.sh) \
-  https://training.mlcommons-storage.org/metadata/scc-2026-llama-2-70b-fused-qkv-mlperf.uri
+# 1. container, patched implementation, dataset and checkpoint
+source-or-patches/setup.sh   # first run: submits the container build (~40 min) and stops
+source-or-patches/setup.sh   # after the build: clones NVIDIA v5.0 at a pinned commit,
+                             # applies the patches, downloads the dataset and the
+                             # 138 GB checkpoint into DATA_ROOT
 
-# 2. container and patched implementation
-scripts/build_container.sh
-source-or-patches/setup.sh # clones NVIDIA v5.0 and applies the patches
-
-# 3. one run
+# 2. one run
 SEED=1234 ./run_and_time.sh
 
-# 4. all ten, as submitted (one Slurm dependency chain, one output dir per run)
-CERT=1 TEAM=<team> SEEDS='1234 2468 4680 5678 5791 3579 6802 7913 8024 9135' \
-  scripts/run_competition.sh
+# 3. all ten, as submitted (one Slurm dependency chain, one output dir per run)
+SEEDS='1234 2468 4680 5678 5791 3579 6802 7913 8024 9135' scripts/run_competition.sh
 ```
+
+`scripts/run_competition.sh` writes the logs to `$WORK_ROOT/runs/competition/results/result_1.txt`
+… `result_10.txt` and prints the score; they were renamed `result_0.txt` … `result_9.txt`
+for the submission.
 
 ## Convergence and compliance
 
@@ -83,4 +104,6 @@ SCC26 allows 10 kW for the whole cluster, measured at 1-second intervals, during
 runs and between them. These runs hold the Grace+Hopper module cap at 580 W per node
 and the chassis fans at a fixed 30%, with the CPU governor at `schedutil` and a 2.0 GHz
 ceiling. The power settings are not part of the MLPerf configuration, but they are part
-of how these times were produced, so they are recorded in `config.sh`.
+of how these times were produced, so they are recorded in `config.sh`. They are applied by
+`source-or-patches/run_final.sh` (`POWER_CAP`, `FAN_SPEED`, pre-cool) and
+`scripts/cpu_gov.sh` (governor and ceiling).
