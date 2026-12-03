@@ -1,6 +1,6 @@
 """Offload activations to Grace memory instead of recomputing them (TP=1 on GH200).
 
-Imported by the patched train.py (nvidia/patch_nvidia_impl.py, patch 8) when
+Imported by the patched train.py (source-or-patches/patch_nvidia_impl.py, patch 8) when
 CPU_OFFLOADING=True.
 
 Why. With full activation recompute (ACG=full, the configuration jobs 171/173

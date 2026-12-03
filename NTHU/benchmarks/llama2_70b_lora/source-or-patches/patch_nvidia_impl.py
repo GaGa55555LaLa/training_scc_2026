@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Adapt NVIDIA's MLPerf v5.0 llama2_70b_lora implementation to one GPU per node.
 
-    nvidia/patch_nvidia_impl.py <path-to-tyche_ngpu8_ngc25.04_nemo copy>
+    source-or-patches/patch_nvidia_impl.py <path-to-tyche_ngpu8_ngc25.04_nemo copy>
 
 The source is mlcommons/training_results_v5.0
 NVIDIA/benchmarks/llama2_70b_lora/implementations/tyche_ngpu8_ngc25.04_nemo --
@@ -80,7 +80,7 @@ if "local patch 3" not in t and old in t:
     changed.append("3 embedding output requires_grad under recompute")
 
 # 4. TE 2.2 keeps a column-major FP8 copy of every weight from the moment it is
-#    created (see nvidia/fp8_transpose_patch.py). At TP=1 on 96GB the model OOMs
+#    created (see source-or-patches/fp8_transpose_patch.py). At TP=1 on 96GB the model OOMs
 #    at 94.7 GiB inside configure_model. Free transposes during init, and bound
 #    them to about one layer during training. FREE_FP8_TRANSPOSE=0 disables.
 old = "torch.cuda.set_device(int(os.getenv(\"SLURM_LOCALID\", \"0\")))\n"
@@ -92,7 +92,7 @@ new = old + (
 if "local patch 4" not in t and old in t:
     t = t.replace(old, new, 1)
     # 8. Activation offload to host memory in place of recompute
-    #    (nvidia/cpu_offload_patch.py). TE's handler class is replaced before
+    #    (source-or-patches/cpu_offload_patch.py). TE's handler class is replaced before
     #    the model is built; CPU_OFFLOADING itself is read by NVIDIA's config.
     t = t.replace(new, new + (
         "if os.environ.get(\"CPU_OFFLOADING\", \"False\").lower() in (\"true\", \"1\"):  # local patch 8\n"
@@ -128,7 +128,7 @@ if "local patch 4" not in t and old in t:
     changed.append("8 activation offload handler when CPU_OFFLOADING=True")
 
 # 5. NeMo's checkpoint restore dequantises every FP8 weight to bf16 on the GPU
-#    and holds all of them at once (see nvidia/manual_ckpt_load.py): OOM at
+#    and holds all of them at once (see source-or-patches/manual_ckpt_load.py): OOM at
 #    94.7 GiB in selective_restore at TP=1. Load manually instead, in
 #    on_train_start, which runs after the LoRA transform and before the MLPerf
 #    run_start. MANUAL_CKPT_LOAD=0 restores NeMo's path.
@@ -205,7 +205,7 @@ if "local patch 7" not in t and old in t:
     changed.append("7 cache_clear and the 6.1.0 run-config keys")
 
 # 9. TORCH_PROFILE_STEP=N profiles one training step with torch.profiler
-#    (nvidia/torch_profile.py) and writes the kernel breakdown to /results.
+#    (source-or-patches/torch_profile.py) and writes the kernel breakdown to /results.
 old = "    trainer.callbacks.append(custom_callback)\n"
 new = old + (
     "    if os.environ.get(\"TORCH_PROFILE_STEP\"):  # local patch 9\n"
@@ -217,7 +217,7 @@ if "local patch 9" not in t and old in t:
     changed.append("9 one-step torch.profiler via TORCH_PROFILE_STEP")
 
 # 10. EVAL_TRUNCATE=1 evaluates validation samples only up to their last loss
-#     token (nvidia/eval_truncate.py). Installed at import, before the data
+#     token (source-or-patches/eval_truncate.py). Installed at import, before the data
 #     module builds its datasets.
 old = "torch.cuda.set_device(int(os.getenv(\"SLURM_LOCALID\", \"0\")))\n"
 new = old + (
@@ -229,7 +229,7 @@ if "local patch 10" not in t and old in t:
     t = t.replace(old, new, 1)
     changed.append("10 validation samples cut after the last loss token (EVAL_TRUNCATE)")
 
-# 11. Fuse the FP8 upcast into the SwiGLU backward (nvidia/swiglu_patch.py).
+# 11. Fuse the FP8 upcast into the SwiGLU backward (source-or-patches/swiglu_patch.py).
 old = "torch.cuda.set_device(int(os.getenv(\"SLURM_LOCALID\", \"0\")))\n"
 new = old + (
     "if os.environ.get(\"SWIGLU_FP8_FUSED\", \"1\") == \"1\":  # local patch 11\n"

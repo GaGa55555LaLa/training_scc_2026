@@ -1,26 +1,26 @@
 #!/bin/bash
 # Build everything the NVIDIA-code path needs, from nothing, on this cluster.
 #
-#   nvidia/setup.sh                 # all steps, in order
-#   nvidia/setup.sh source assets   # just these
+#   source-or-patches/setup.sh                 # all steps, in order
+#   source-or-patches/setup.sh source assets   # just these
 #
 # Steps (each is idempotent and skips what already exists):
 #   container  the Apptainer image; submits a ~40 min Slurm build (scripts/build_container.sh)
 #              and stops, since the later steps need it. Re-run setup.sh afterwards.
 #   pyextra    the (empty) directory launch.sh binds at /pyextra
 #   source     NVIDIA's pristine v5.0 llama2_70b_lora code at a pinned commit, copied to
-#              $IMPL (default $WORK_ROOT/nvidia_impl) and patched by nvidia/patch_nvidia_impl.py
+#              $IMPL (default $WORK_ROOT/nvidia_impl) and patched by source-or-patches/patch_nvidia_impl.py
 #   assets     the dataset and the NeMo checkpoint, fetched by NVIDIA's own scripts run
 #              inside the container (138 GB, up to ~30 min)
 #
-# Paths come from configs/site.env (WORK_ROOT, DATA_ROOT) and .build_dir (BUILD_DIR),
-# both committed with this cluster's real values.
+# Paths come from configs/site.env (WORK_ROOT, DATA_ROOT, BUILD_DIR); copy it from
+# configs/site.env.example. BUILD_DIR defaults to $WORK_ROOT/build.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$HERE")"
 [ -f "$ROOT/configs/site.env" ] && . "$ROOT/configs/site.env"
-BUILD_DIR="${BUILD_DIR:-$(cat "$ROOT/.build_dir")}"
+BUILD_DIR="${BUILD_DIR:-$WORK_ROOT/build}"
 : "${DATA_ROOT:=$WORK_ROOT}"   # site.env.example leaves DATA_ROOT commented out; it then defaults to WORK_ROOT
 SIF="${SIF:-$BUILD_DIR/containers/llama2_70b_lora_ngc25.04.sif}"
 IMPL="${IMPL:-$WORK_ROOT/nvidia_impl}"
@@ -40,7 +40,7 @@ for step in "${steps[@]}"; do
     container)
       if [ -e "$SIF" ]; then echo "have $SIF"; else
         "$ROOT/scripts/build_container.sh"
-        echo "Container build submitted. Wait for the job, then re-run nvidia/setup.sh."; exit 0
+        echo "Container build submitted. Wait for the job, then re-run source-or-patches/setup.sh."; exit 0
       fi ;;
     pyextra)
       mkdir -p "$BUILD_DIR/containers/pyextra"; echo "$BUILD_DIR/containers/pyextra" ;;
@@ -81,7 +81,7 @@ for step in "${steps[@]}"; do
         echo "rejoining $(basename "$joined")"; cat "$part0" "$part1" > "$joined.tmp" && mv "$joined.tmp" "$joined"
       done
       shopt -u nullglob
-      ls "$CKPT"/weights/*.distcp >/dev/null 2>&1 || { echo "no checkpoint *.distcp shard files after download+rejoin -- see nvidia/setup.sh" >&2; exit 1; }
+      ls "$CKPT"/weights/*.distcp >/dev/null 2>&1 || { echo "no checkpoint *.distcp shard files after download+rejoin -- see source-or-patches/setup.sh" >&2; exit 1; }
       ls -la "$DATADIR" "$CKPT/weights" | head -20 ;;
     *) echo "unknown step: $step" >&2; exit 2 ;;
   esac

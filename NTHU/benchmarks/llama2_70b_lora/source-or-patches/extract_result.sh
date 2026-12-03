@@ -1,10 +1,10 @@
 #!/bin/bash
 # Pull the MLPerf log out of a finished run's Slurm output, summarise it and lint it.
 #
-#   nvidia/extract_result.sh <run_dir> [dest.txt]
+#   source-or-patches/extract_result.sh <run_dir> [dest.txt]
 #
 # Default dest is <run_dir>/result.txt. Each run has its own RUN_DIR holding exactly
-# one slurm-<jobid>.out (never share one -- see CLAUDE.md on O_APPEND over NFS), so the
+# one slurm-<jobid>.out (never share one -- the MLPerf log is opened O_APPEND, and over NFS a second writer overwrites the first one's tail), so the
 # job id does not have to be passed in. Prints "status / converged at / time to train"
 # and the last lines of the compliance checker. Exits non-zero if the run did not reach
 # the target or the log does not lint, which is what makes a failed run visible to

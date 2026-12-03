@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run NVIDIA's v5.0 llama2_70b_lora implementation under Apptainer on this cluster.
 #
-#   nvidia/launch.sh [config]          # default config_GH200_8x1x1xtp1pp1cp1.sh
-#   SEED=1234 NNODES=8 nvidia/launch.sh
+#   source-or-patches/launch.sh [config]          # default config_GH200_8x1x1xtp1pp1cp1.sh
+#   SEED=1234 NNODES=8 source-or-patches/launch.sh
 #
 # NVIDIA's own run.sub drives Pyxis/enroot, which this cluster does not have.
 # This does the same job with sbatch + srun + `apptainer exec`, and binds the
@@ -22,9 +22,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$HERE")"
 # shellcheck source=/dev/null
 [ -f "$ROOT/configs/site.env" ] && . "$ROOT/configs/site.env"
-BUILD_DIR="${BUILD_DIR:-$(cat "$ROOT/.build_dir")}"
+BUILD_DIR="${BUILD_DIR:-$WORK_ROOT/build}"
 : "${DATA_ROOT:=$WORK_ROOT}"   # site.env.example leaves DATA_ROOT commented out; it then defaults to WORK_ROOT
-# site.env defaults EXCLUDE_NODES to head; EXCLUDE_NODES=none runs on every node.
+# site.env may set EXCLUDE_NODES (e.g. the login node); EXCLUDE_NODES=none runs on every node.
 [ "${EXCLUDE_NODES:-}" = none ] && EXCLUDE_NODES=
 
 CONFIG="${1:-config_GH200_8x1x1xtp1pp1cp1.sh}"
@@ -53,8 +53,9 @@ jid=$(sbatch --job-name=nv-lora --partition="$PARTITION" --nodes="$NNODES" --nta
 set -euo pipefail
 # Job-scoped machine settings, undone by one trap at exit (also on scancel).
 # The --wrap script runs under /bin/sh (dash), so POSIX syntax only here:
-#   FAN_PROFILE=MLPerf  CMC fan profile on all 7 chassis via SC26-System's
-#                       cmc_fans (MLPerf = every fan at 100%); back to 'default'.
+#   FAN_PROFILE=MLPerf  CMC fan profile on all 7 chassis via the site's CMC fan
+#                       tool (FAN_TOOL, credentials in CMC_ENV; MLPerf = every fan
+#                       at 100%); back to 'default'. Not used for the submitted runs.
 #   FAN_SPEED=N         the site's fan_speed tool: fixed duty N% on all 7
 #                       chassis (verified 2026-09-19: 45 -> 7350/6000 RPM,
 #                       100 -> ~15.5k/13k); back to FAN_RESTORE (default 50).
@@ -64,7 +65,7 @@ set -euo pipefail
 #   POWER_CAP=W         module (Grace+Hopper+memory) power limit on the job's
 #                       nodes via the site's nv_power; back to 1000 W.
 #   PRECOOL=S           fans at PRECOOL_FAN% (default 100) for S seconds before
-#                       anything else, the same pre-cool /software/hpl/tools/run.sbatch
+#                       anything else, the same pre-cool the site's HPL job
 #                       does. It happens before the trainer starts, so it is outside
 #                       MLPerf's timed region (which opens at run_start) and well
 #                       inside the Closed-division 30-minute init allowance. The
@@ -74,7 +75,7 @@ set -euo pipefail
 CLEANUP=''
 trap 'eval \"\$CLEANUP\"; exit' EXIT TERM INT
 ${PRECOOL:+fan_speed ${PRECOOL_FAN:-100} > /dev/null 2>&1 && echo 'pre-cool: fans ${PRECOOL_FAN:-100}% for ${PRECOOL}s' || echo 'pre-cool: fan_speed failed'; sleep $PRECOOL;}
-${FAN_PROFILE:+FAN_TOOL=\"${FAN_TOOL:-$HOME/SC26-System/tools/cmc_fans.py}\"; export CMC_ENV=\"${CMC_ENV:-$HOME/SC26-System/ansible/files/cmc.env}\"; python3 \$FAN_TOOL set $FAN_PROFILE ${FAN_CMCS:+--hosts $FAN_CMCS} || echo 'fan profile switch failed'; CLEANUP=\"\$CLEANUP python3 \$FAN_TOOL set default ${FAN_CMCS:+--hosts $FAN_CMCS} || true; \"}
+${FAN_PROFILE:+FAN_TOOL=\"${FAN_TOOL:?FAN_PROFILE needs FAN_TOOL, the site CMC fan tool}\"; export CMC_ENV=\"${CMC_ENV:?FAN_PROFILE needs CMC_ENV, the CMC credentials file}\"; python3 \$FAN_TOOL set $FAN_PROFILE ${FAN_CMCS:+--hosts $FAN_CMCS} || echo 'fan profile switch failed'; CLEANUP=\"\$CLEANUP python3 \$FAN_TOOL set default ${FAN_CMCS:+--hosts $FAN_CMCS} || true; \"}
 ${FAN_SPEED:+fan_speed $FAN_SPEED > /dev/null && echo 'fans: $FAN_SPEED%' || echo 'fan_speed failed'; sleep 10; CLEANUP=\"\$CLEANUP fan_speed ${FAN_RESTORE:-50} > /dev/null; \"}
 ${POWER_CAP:+nv_power $POWER_CAP --hosts \$(scontrol show hostnames \$SLURM_JOB_NODELIST | paste -sd, -) > /dev/null 2>&1 && echo 'power cap: ${POWER_CAP}W module' || echo 'nv_power failed'; CLEANUP=\"\$CLEANUP nv_power ${POWER_RESTORE:-1000} --hosts \$(scontrol show hostnames \$SLURM_JOB_NODELIST | paste -sd, -) > /dev/null 2>&1; \"}
 # POWER_CAP_MAP="node=W,node=W,..." overrides the cap of single nodes after POWER_CAP has set them all
@@ -108,7 +109,7 @@ fi
 export CONFIG_FILENAME=$CONFIG
 export MLPERF_SUBMISSION_ORG=\${MLPERF_SUBMISSION_ORG:-NTHU}
 export MLPERF_SUBMISSION_PLATFORM=\${MLPERF_SUBMISSION_PLATFORM:-GH200}
-# GPUMON=1 logs power/clocks/throttling per node (nvidia/gpumon.sh) into the run dir.
+# GPUMON=1 logs power/clocks/throttling per node (source-or-patches/gpumon.sh) into the run dir.
 ${GPUMON:+srun --overlap --ntasks=$NNODES --ntasks-per-node=1 --cpus-per-task=1 bash '$IMPL/gpumon.sh' '$RUN_DIR' ${GPUMON_INTERVAL:-5} &}
 srun --kill-on-bad-exit=1 apptainer exec --nv \
   --bind '$DATADIR:/data:ro,$CKPT:/ckpt:ro,$RUN_DIR:/results,$IMPL:/workspace/ft-llm,$BUILD_DIR/containers/pyextra:/pyextra:ro' \
@@ -124,7 +125,7 @@ srun --kill-on-bad-exit=1 apptainer exec --nv \
       export NCCL_SOCKET_IFNAME=\$(python ib_ifname.py ${IB_SUBNET:-10.18.18.})
       export GLOO_SOCKET_IFNAME=\$NCCL_SOCKET_IFNAME
     fi
-    # PROFILE_CMD prefixes the trainer, e.g. an nsys invocation (see nvidia/torch_profile.py).
+    # PROFILE_CMD prefixes the trainer, e.g. an nsys invocation (see source-or-patches/torch_profile.py).
     # Hydra creates outputs/<date>/<time> under the shared implementation dir;
     # 14 ranks doing that in the same second on NFS raced at midnight (job 311,
     # FileExistsError on the new date dir). One directory per rank in the run dir.
@@ -138,7 +139,7 @@ srun --kill-on-bad-exit=1 apptainer exec --nv \
 if [ -n "${jid:-}" ] && [ -n "${FAN_PROFILE:-}${FAN_SPEED:-}${POWER_CAP:-}" ]; then
   sbatch --job-name=nv-lora-restore --partition="$PARTITION" --nodes=1 --ntasks=1 --cpus-per-task=1 \
     --time=00:15:00 --dependency=afterany:$jid --output="$RUN_DIR/restore-%j.out" --wrap "
-${FAN_PROFILE:+export CMC_ENV=\"${CMC_ENV:-$HOME/SC26-System/ansible/files/cmc.env}\"; python3 \"${FAN_TOOL:-$HOME/SC26-System/tools/cmc_fans.py}\" set default ${FAN_CMCS:+--hosts $FAN_CMCS}}
+${FAN_PROFILE:+export CMC_ENV=\"$CMC_ENV\"; python3 \"$FAN_TOOL\" set default ${FAN_CMCS:+--hosts $FAN_CMCS}}
 ${FAN_SPEED:+fan_speed ${FAN_RESTORE:-50} > /dev/null 2>&1 && echo 'fans back to ${FAN_RESTORE:-50}%' || echo 'fan_speed restore failed'}
 ${POWER_CAP:+nv_power ${POWER_RESTORE:-1000} --hosts \$(scontrol show hostnames \$(sacct -j $jid -X -n -o NodeList%200 | tr -d ' ') | paste -sd, -) > /dev/null 2>&1 && echo 'cap back to ${POWER_RESTORE:-1000}W' || echo 'nv_power restore failed'}
 " > /dev/null && echo "restore job queued after $jid"

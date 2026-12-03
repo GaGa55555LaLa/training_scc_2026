@@ -1,6 +1,6 @@
 """Keep at most one layer's FP8 weight transposes alive, for TE 2.x on Hopper.
 
-Imported by the patched train.py (nvidia/patch_nvidia_impl.py, patch 4).
+Imported by the patched train.py (source-or-patches/patch_nvidia_impl.py, patch 4).
 
 Why this exists. On GPUs below compute capability 10.0 -- Hopper, including
 GH200 -- Transformer Engine 2.x cannot run an FP8 GEMM on a transposed weight

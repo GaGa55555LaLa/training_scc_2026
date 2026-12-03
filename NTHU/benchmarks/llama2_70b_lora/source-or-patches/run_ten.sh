@@ -1,11 +1,11 @@
 #!/bin/bash
 # The ten runs of a submission, one after another, in the submission tree's layout:
 #
-#   nvidia/run_ten.sh [OUT_DIR]      # default $WORK_ROOT/runs/ten
+#   source-or-patches/run_ten.sh [OUT_DIR]      # default $WORK_ROOT/runs/ten
 #
 # Ten distinct seeds; result_0.txt .. result_9.txt land in OUT_DIR/results, ready to be
 # copied to TEAM/results/student_system/llama2_70b_lora/. Runs are sequential because
-# each uses all 14 nodes, and each has its own run directory (see CLAUDE.md on why).
+# each uses all 14 nodes, and each has its own run directory (the MLPerf log is appended over NFS).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(dirname "$HERE")"
 . "$ROOT/configs/site.env"

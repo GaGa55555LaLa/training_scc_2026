@@ -1,13 +1,13 @@
 #!/bin/bash
 # One timed run of the final configuration, start to finish.
 #
-#   SEED=1234 nvidia/run_final.sh
-#   SEED=1234 JOB=<id> RUN_DIR=<dir> nvidia/run_final.sh   # only wait for and process a running job
-#   SEED=1234 SUBMIT_ONLY=1 DEPENDENCY=afterany:<id> nvidia/run_final.sh   # queue it and return
+#   SEED=1234 source-or-patches/run_final.sh
+#   SEED=1234 JOB=<id> RUN_DIR=<dir> source-or-patches/run_final.sh   # only wait for and process a running job
+#   SEED=1234 SUBMIT_ONLY=1 DEPENDENCY=afterany:<id> source-or-patches/run_final.sh   # queue it and return
 #
 # SUBMIT_ONLY=1 submits and exits, writing the job id to $RUN_DIR/jobid; the caller is
 # then responsible for extracting the result once the job has run -- which is what
-# scripts/run_competition.sh's collector job does, via nvidia/extract_result.sh.
+# scripts/run_competition.sh's collector job does, via source-or-patches/extract_result.sh.
 #
 # 14 nodes (every node, head included), module power cap 580 W, fans 30%, GBS=14,
 # evaluation every 392 samples, the offload config with LR 5.5e-4 / 600-step cosine.

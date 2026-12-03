@@ -1,6 +1,6 @@
 #!/bin/bash
 # As config_GH200_8x1x1xtp1pp1cp1.sh, with the saved activations kept in Grace
-# memory (NVLink-C2C) instead of being recomputed. See nvidia/cpu_offload_patch.py.
+# memory (NVLink-C2C) instead of being recomputed. See source-or-patches/cpu_offload_patch.py.
 #
 # Megatron refuses recompute together with cpu_offloading, so ACG=none here.
 # CPU_OFFLOADING_NUM_LAYERS must be below num_layers (80); the last layer's

@@ -16,7 +16,7 @@ export SP=0
 export CP=1
 export FP8_ACT=1
 
-# Memory at TP=1 on 96GB; see nvidia/patch_nvidia_impl.py. These are the
+# Memory at TP=1 on 96GB; see source-or-patches/patch_nvidia_impl.py. These are the
 # patched-in knobs, set explicitly here so a config reader sees them.
 export DISABLE_TRANSPOSE_CACHE=1
 export ACG=full

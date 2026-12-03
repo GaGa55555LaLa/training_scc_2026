@@ -1,6 +1,6 @@
 """Load the base checkpoint into FP8 weights without NeMo's restore path.
 
-Imported by the patched train.py (nvidia/patch_nvidia_impl.py, patch 5).
+Imported by the patched train.py (source-or-patches/patch_nvidia_impl.py, patch 5).
 
 Why. NeMo's restore goes through mcore's dist_checkpointing, whose
 `_unwrap_pyt_sharded_tensor` calls `squeeze(0)` on each target parameter. On a
