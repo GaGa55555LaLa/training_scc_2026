@@ -37,6 +37,9 @@ than 1 (which would cross InfiniBand) were not used.
 ## Reproducing
 
 ```bash
+# 0. site paths (run everything from this directory)
+cp configs/site.env.example configs/site.env   # set WORK_ROOT, PARTITION, ...
+
 # 1. dataset and starting checkpoint (SCC26 copies)
 bash <(curl -s https://raw.githubusercontent.com/mlcommons/r2-downloader/refs/heads/main/mlc-r2-downloader.sh) \
   https://training.mlcommons-storage.org/metadata/scc-2026-scrolls-gov-report-8k.uri
@@ -45,7 +48,7 @@ bash <(curl -s https://raw.githubusercontent.com/mlcommons/r2-downloader/refs/he
 
 # 2. container and patched implementation
 scripts/build_container.sh
-nvidia/setup.sh            # clones NVIDIA v5.0 and applies source-or-patches/
+source-or-patches/setup.sh # clones NVIDIA v5.0 and applies the patches
 
 # 3. one run
 SEED=1234 ./run_and_time.sh
