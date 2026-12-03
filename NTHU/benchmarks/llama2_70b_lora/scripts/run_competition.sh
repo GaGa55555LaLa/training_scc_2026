@@ -9,9 +9,9 @@
 #   SEEDS='s1 ...'           the MLPerf seeds, distinct, at least NRUNS of them
 #   OUT=<dir>                the tree everything lands in (default $WORK_ROOT/runs/competition)
 #   POWER_CAP=<W>            Grace+Hopper module power cap for the MLPerf runs (default 580,
-#                            the same default nvidia/run_final.sh uses)
+#                            the same default source-or-patches/run_final.sh uses)
 #   FAN_SPEED=<pct>          chassis fan duty for the MLPerf runs (default 30, as in
-#                            nvidia/run_final.sh)
+#                            source-or-patches/run_final.sh)
 #   CPU_GOV / CPU_MAXFREQ    CPU governor and cap for the MLPerf runs, set by lora-reset
 #                            through scripts/cpu_gov.sh (default schedutil / 2.0GHz)
 #   PRECOOL=<s>              seconds of fans at PRECOOL_FAN% at the start of every MLPerf
@@ -43,8 +43,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(dirname "$HERE")"
 
 OUT="${OUT:-$WORK_ROOT/runs/competition}"
 NRUNS="${NRUNS:-10}"
-POWER_CAP="${POWER_CAP:-580}"          # same default as nvidia/run_final.sh
-FAN_SPEED="${FAN_SPEED:-30}"           # same default as nvidia/run_final.sh
+POWER_CAP="${POWER_CAP:-580}"          # same default as source-or-patches/run_final.sh
+FAN_SPEED="${FAN_SPEED:-30}"           # same default as source-or-patches/run_final.sh
 CPU_GOV="${CPU_GOV:-schedutil}"
 CPU_MAXFREQ="${CPU_MAXFREQ:-2.0GHz}"
 PRECOOL="${PRECOOL:-100}"              # seconds of fans-at-100% before each MLPerf run
@@ -58,11 +58,11 @@ say "pre-flight"
 SEEDS=("${SEEDS[@]:0:$NRUNS}")
 [ ${#SEEDS[@]} -eq "$NRUNS" ] || { echo "need at least $NRUNS seeds, got ${#SEEDS[@]}" >&2; exit 1; }
 [ "$(printf '%s\n' "${SEEDS[@]}" | sort -u | wc -l)" -eq "$NRUNS" ] || { echo "seeds must be distinct" >&2; exit 1; }
-for p in "$ROOT/nvidia/run_final.sh" "$ROOT/nvidia/extract_result.sh" "$HERE/cpu_gov.sh"; do
+for p in "$ROOT/source-or-patches/run_final.sh" "$ROOT/source-or-patches/extract_result.sh" "$HERE/cpu_gov.sh"; do
   [ -e "$p" ] || { echo "missing: $p" >&2; exit 1; }
 done
 command -v fan_speed >/dev/null && command -v nv_power >/dev/null \
-  || { echo "fan_speed/nv_power not on PATH (/software/bin)" >&2; exit 1; }
+  || { echo "fan_speed/nv_power not on PATH" >&2; exit 1; }
 [ -e "$OUT" ] && { echo "$OUT already exists; move it aside or set OUT=" >&2; exit 1; }
 # All 14 nodes, every benchmark: anyone else's job collides with the chain, and the
 # chain only reserves nodes one job at a time.
@@ -117,7 +117,7 @@ for i in "${!SEEDS[@]}"; do
   if [ "$n" -lt "$NRUNS" ]; then rest=("FAN_RESTORE=$FAN_SPEED" "POWER_RESTORE=$POWER_CAP"); else rest=(); fi
   env "${rest[@]}" SUBMIT_ONLY=1 ${dep:+DEPENDENCY="$dep"} SEED="$s" RUN_DIR="$d" \
     POWER_CAP="$POWER_CAP" FAN_SPEED="$FAN_SPEED" PRECOOL="$PRECOOL" PRECOOL_FAN="$PRECOOL_FAN" \
-    "$ROOT/nvidia/run_final.sh" > "$d/submit.log" 2>&1 \
+    "$ROOT/source-or-patches/run_final.sh" > "$d/submit.log" 2>&1 \
     || { echo "submitting run $n (seed $s) failed, see $d/submit.log" >&2; exit 1; }
   jid=$(cat "$d/jobid")
   printf '%-12s %-8s %s\n' "run_$n(seed $s)" "$jid" "$d/slurm-$jid.out" | tee -a "$OUT/jobs.txt"
@@ -148,7 +148,7 @@ mkdir -p "$OUT/results"
 for n in $(seq 1 "$NRUNS"); do
   d="$OUT/run_$n"
   echo "================ run $n  seed $(cat "$d/seed" 2>/dev/null || echo '?') ================"
-  "$ROOT/nvidia/extract_result.sh" "$d" "$OUT/results/result_$n.txt" || echo "run $n FAILED"
+  "$ROOT/source-or-patches/extract_result.sh" "$d" "$OUT/results/result_$n.txt" || echo "run $n FAILED"
 done
 echo "================ summary ================"
 python3 - "$OUT/results" "$NRUNS" <<'PY'
@@ -187,7 +187,7 @@ elif len(good) == 9:
     print("nine good runs: one failure may be discarded, so the score is the mean of")
     print("the middle 8 of those ten results: %.2f min" % statistics.mean(good[1:-1]))
 else:
-    print("fewer than nine good runs -- re-run the bad seeds with SEED=<s> nvidia/run_final.sh")
+    print("fewer than nine good runs -- re-run the bad seeds with SEED=<s> source-or-patches/run_final.sh")
 PY
 echo
 if [ "$NRUNS" = 10 ]; then

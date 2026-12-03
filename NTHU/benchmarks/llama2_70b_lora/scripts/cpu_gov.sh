@@ -3,7 +3,7 @@
 #
 #   scripts/cpu_gov.sh schedutil 2.0GHz     # what the MLPerf runs want
 #   scripts/cpu_gov.sh performance max      # back to the cluster's default
-#   HOSTS=work1,work2 scripts/cpu_gov.sh schedutil 2.0GHz
+#   HOSTS=node1,node2 scripts/cpu_gov.sh schedutil 2.0GHz
 #
 # A bare number is kHz, which is what cpupower assumes with no unit suffix;
 # `2.0GHz` and `1500000` are both fine.
@@ -29,7 +29,7 @@ set -uo pipefail
 GOV="${1:?usage: cpu_gov.sh <governor> <max-freq|max>}"
 MAXF="${2:?usage: cpu_gov.sh <governor> <max-freq|max>}"
 HOSTS="${HOSTS:-all}"
-command -v sh_all >/dev/null || { echo "sh_all not on PATH (/software/bin)" >&2; exit 1; }
+command -v sh_all >/dev/null || { echo "sh_all not on PATH" >&2; exit 1; }
 
 if [ "$MAXF" = max ]; then
   remote='for c in /sys/devices/system/cpu/cpu*/cpufreq; do cat "$c/cpuinfo_max_freq" > "$c/scaling_max_freq"; done; cpupower frequency-set -g '"$GOV"' > /dev/null'

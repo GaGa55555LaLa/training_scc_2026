@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 [ -f "$ROOT/configs/site.env" ] && . "$ROOT/configs/site.env"
-BUILD_DIR="${BUILD_DIR:-$(cat "$ROOT/.build_dir" 2>/dev/null)}"
+BUILD_DIR="${BUILD_DIR:-${WORK_ROOT:?set WORK_ROOT in configs/site.env}/build}"
 
 DEF="$ROOT/containers/llama2_70b_lora_ngc25.04.def"
 OUT="${SIF:-$BUILD_DIR/containers/llama2_70b_lora_ngc25.04.sif}"
