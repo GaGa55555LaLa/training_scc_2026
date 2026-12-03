@@ -3,9 +3,8 @@
 SCC26 student cluster submission: **14 × NVIDIA GH200 96GB, one GPU per node**,
 pure data parallelism (TP = PP = CP = 1), GBS = 14.
 
-This directory holds the code. The system description (`../../systems/student_system.json`)
-and the ten result logs (`../../results/student_system/llama2_70b_lora/result_0.txt` …
-`result_9.txt`) are published separately in this repository.
+System description: `../../systems/student_system.json`.
+Results: `../../results/student_system/llama2_70b_lora/result_0.txt` … `result_9.txt`.
 
 ## What was run
 
